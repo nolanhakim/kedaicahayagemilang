@@ -1,17 +1,16 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { Utensils, Coffee, Cookie, Sparkles } from "lucide-react";
+import { Utensils, Coffee, Cookie, Plus } from "lucide-react";
 
 /* ── Types ── */
 interface MenuItem {
   name: string;
-  desc: string;
+  desc?: string;
   price: number;
-  gradient: string;
   badge?: string;
   temp?: string;
-  img?: string;
+  group?: string;
 }
 
 /* ── useInView helper ── */
@@ -22,95 +21,235 @@ function useInView(threshold = 0.15) {
     const el = ref.current;
     if (!el) return;
     const obs = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting) setInView(true); },
+      ([e]) => {
+        if (e.isIntersecting) setInView(true);
+      },
       { threshold }
     );
     obs.observe(el);
     return () => obs.disconnect();
   }, [threshold]);
-  return { ref, inView };
+  return [ref, inView] as const;
 }
 
 /* ── Tab definition ── */
-type Tab = "food" | "drink" | "snack" | "icecream";
+type Tab = "food" | "drink" | "snack";
 const TABS: { id: Tab; label: string; Icon: React.ElementType }[] = [
   { id: "food", label: "Makanan", Icon: Utensils },
   { id: "drink", label: "Minuman", Icon: Coffee },
   { id: "snack", label: "Camilan", Icon: Cookie },
-  { id: "icecream", label: "Ice Cream", Icon: Sparkles },
 ];
+
+/* ── Menu Grid Helper ── */
+function MenuLedgerGrid({
+  items,
+  tabKey,
+  inView,
+  startIndex = 0,
+}: {
+  items: MenuItem[];
+  tabKey: string;
+  inView: boolean;
+  startIndex?: number;
+}) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2">
+      {items.map((item, i) => {
+        const isLast = i === items.length - 1;
+        const isSecondLast = i === items.length - 2;
+        const isEvenTotal = items.length % 2 === 0;
+        const hideBottomBorderOnDesktop = isLast || (isEvenTotal && isSecondLast);
+        const displayNumber = String(startIndex + i + 1).padStart(2, "0");
+
+        return (
+          <div
+            key={`${tabKey}-${item.name}`}
+            className={`group relative px-5 py-5 md:px-7 md:py-6 bg-[#FDFAF7] hover:bg-white transition-all duration-300 border-stone-200 border-b ${
+              hideBottomBorderOnDesktop ? "md:border-b-0" : ""
+            } ${isLast ? "border-b-0" : ""} md:odd:border-r ${
+              inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+            }`}
+            style={{
+              transitionDelay: inView ? `${Math.min(i * 25, 300)}ms` : "0ms",
+            }}
+          >
+            {/* Hover accent bar */}
+            <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-orange-500 scale-y-0 group-hover:scale-y-100 transition-transform duration-300 origin-top" />
+
+            {/* Top Row: Index + Name + Price */}
+            <div className="flex items-baseline justify-between gap-4">
+              <div className="flex items-baseline gap-3 min-w-0">
+                <span className="font-mono text-[11px] text-stone-300 group-hover:text-orange-400 transition-colors tabular-nums flex-shrink-0">
+                  {displayNumber}
+                </span>
+                <h3 className="font-serif font-bold text-stone-900 text-base md:text-lg leading-snug group-hover:text-orange-600 transition-colors duration-200">
+                  {item.name}
+                </h3>
+              </div>
+
+              <div className="flex-shrink-0 text-right">
+                <span className="font-serif font-bold text-stone-900 text-base md:text-lg tabular-nums whitespace-nowrap">
+                  Rp {item.price.toLocaleString("id-ID")}
+                </span>
+              </div>
+            </div>
+
+            {/* Description */}
+            {item.desc && (
+              <p className="text-stone-500 text-xs md:text-sm leading-relaxed pl-7 mt-1.5">
+                {item.desc}
+              </p>
+            )}
+
+            {/* Tags (Badge / Temp) */}
+            {(item.badge || item.temp) && (
+              <div className="flex flex-wrap items-center gap-2 mt-2.5 pl-7">
+                {item.badge && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-orange-50 border border-orange-200/80 text-orange-700 text-[10px] font-medium tracking-wider uppercase">
+                    <span className="w-1 h-1 rounded-full bg-orange-500" />
+                    {item.badge}
+                  </span>
+                )}
+                {item.temp && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 bg-stone-100 border border-stone-200 text-stone-600 text-[10px] font-medium tracking-wider uppercase">
+                    {item.temp}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 /* ── Component ── */
 export const Menu = () => {
   const [activeTab, setActiveTab] = useState<Tab>("food");
-  const header = useInView(0.2);
-  const tabs = useInView(0.2);
-  const grid = useInView(0.1);
+  const [headerRef, headerInView] = useInView(0.2);
+  const [tabsRef, tabsInView] = useInView(0.2);
+  const [gridRef, gridInView] = useInView(0.1);
 
   /* ── DATA ── */
   const foodMenu: MenuItem[] = [
-    { name: "Nasi Ayam Salted Egg", desc: "Ayam crispy renyah dengan saus telur asin asli dengan rasa gurih dan asin", price: 24000, badge: "Best Seller", gradient: "from-amber-400 to-orange-500", img: "img/makanan/salted.jpeg" },
-    { name: "Nasi Ayam Chili Padi", desc: "Ayam crispy renyah dengan chili padi bercita rasa gurih, asin dan pedas menyengat", price: 20000, gradient: "from-neutral-700 to-neutral-900", img: "img/makanan/" },
-    { name: "Nasi Ayam Chili Oil", desc: "Ayam crispy renyah dengan chili oil bercita rasa gurih, asin dan pedas aromatik", price: 20000, gradient: "from-neutral-700 to-neutral-900", img: "img/makanan/" },
-    { name: "Nasi Ayam Kungpao", desc: "Ayam crispy renyah dengan saus bercita rasa asin, gurih, manis, pedas dan sedikit asam", price: 19000, badge: "Best Seller", gradient: "from-red-400 to-rose-500", img: "img/makanan/kungpao.JPG" },
-    { name: "Nasi Ayam Teriyaki", desc: "Ayam crispy renyah dengan saus dari kecap dan bawang bercita rasa gurih, asin dan manis", price: 19000, badge: "Popular", gradient: "from-orange-400 to-amber-500", img: "img/makanan/teriyaki.JPG" },
-    { name: "Nasi Ayam Matah", desc: "Ayam crispy renyah dengan sambal bercita rasa gurih, asin, dan pedas", price: 19000, badge: "Best Seller", gradient: "from-rose-400 to-pink-500", img: "img/makanan/matah.JPG" },
-    { name: "Nasi Ayam Bawang", desc: "Ayam crispy renyah dengan sambal dari cabe pilihan dan bawang putih", price: 19000, gradient: "from-yellow-400 to-orange-400", img: "img/makanan/bawang.JPG" },
-    { name: "Nasi Ayam Mentega", desc: "Ayam crispy renyah dengan saus bercita rasa gurih mentega dan manis", price: 19000, gradient: "from-yellow-300 to-amber-400", img: "img/makanan/mentega.jpeg" },
-    { name: "Nasi Ayam Blackpepper", desc: "Ayam crispy renyah dengan saus bercita rasa lada yang pekat, manis, dan gurih", price: 19000, gradient: "from-neutral-700 to-neutral-900", img: "img/makanan/bp.JPG" },
-    { name: "Nasi Telur Scramble", desc: "Nasi telur dengan 3 pilihan penyajian dan sambal.", price: 10000, badge: "Best Value", gradient: "from-lime-400 to-green-500", img: "img/makanan/acak.JPG" },
+    {
+      name: "Nasi Ayam Chili Padi",
+      desc: "Nasi ayam dengan chili padi bercita rasa gurih, asin, dan pedas menyengat.",
+      price: 20000,
+      badge: "NEW",
+    },
+    {
+      name: "Nasi Ayam Spicy Salted Egg",
+      desc: "Nasi ayam dengan saus telur asin asli dengan potongan cabe rawit segar dan aroma daun kari yang harum.",
+      price: 28000,
+      badge: "NEW",
+    },
+    {
+      name: "Nasi Ayam Sambal Bawang",
+      desc: "Ayam crispy renyah dengan sambal dari cabe pilihan dan bawang putih.",
+      price: 19000,
+    },
+    {
+      name: "Nasi Telur Gemilang",
+      desc: "Nasi telur dengan 3 pilihan serving: mata sapi, dadar, dan scramble.",
+      price: 10000,
+    },
+    {
+      name: "Nasi Ayam Sambal Matah",
+      desc: "Ayam crispy renyah dengan sambal bercita rasa gurih, asin, dan pedas.",
+      price: 20000,
+    },
+    {
+      name: "Nasi Ayam Mentega",
+      desc: "Ayam crispy renyah dengan saus bercita rasa gurih mentega dan manis.",
+      price: 20000,
+    },
+    {
+      name: "Nasi Ayam Kungpao",
+      desc: "Ayam crispy renyah dengan saus pedas, asin, gurih, manis, sedikit asam.",
+      price: 20000,
+    },
+    {
+      name: "Nasi Ayam Blackpepper",
+      desc: "Ayam crispy renyah dengan saus bercita rasa lada yang pedas, manis, dan gurih.",
+      price: 20000,
+    },
+    {
+      name: "Nasi Ayam Salted Egg",
+      desc: "Ayam crispy renyah dengan saus telur asin asli dengan rasa gurih dan asin.",
+      price: 24000,
+    },
+    {
+      name: "Nasi Ayam Teriyaki",
+      desc: "Ayam crispy renyah dengan saus dari kecap dan bawang bercita rasa gurih, asin, manis.",
+      price: 19000,
+    },
   ];
 
   const drinkMenu: MenuItem[] = [
-    { name: "Air Mineral", desc: "Air mineral dalam kemasan botol.", price: 5000, gradient: "from-blue-300 to-cyan-400", img: "img/minuman/airmineral.jpg" },
-    { name: "Teh", desc: "Teh pilihan, bisa disajikan panas atau dingin.", price: 6000, temp: "Hot/Cold", gradient: "from-amber-600 to-yellow-700", img: "img/minuman/esteh.JPG" },
-    { name: "Ice Ocha", desc: "Teh ocha Jepang dingin yang menyegarkan.", price: 6000, gradient: "from-green-300 to-emerald-400", img: "img/minuman/iceocha.jpg" },
-    { name: "Jeruk", desc: "Jeruk segar tanpa pengawet.", price: 7000, temp: "Hot/Cold", gradient: "from-orange-400 to-orange-600", img: "img/minuman/esjeruk.JPG" },
-    { name: "Hot Kopi Tubruk", desc: "Kopi tubruk tradisional dengan ampas kopi asli.", price: 8000, gradient: "from-amber-800 to-neutral-900", img: "img/minuman/kopiturbruk.jpg" },
-    { name: "Ice Americano", desc: "Espresso dingin dengan air, kopi hitam yang bold.", price: 8000, gradient: "from-neutral-700 to-neutral-900", img: "img/minuman/americano.jpg" },
-    { name: "Lemon Tea", desc: "Teh segar dengan perasan lemon asli.", price: 10000, badge: "Fresh", temp: "Hot/Cold", gradient: "from-yellow-300 to-lime-400", img: "img/minuman/eslemon.JPG" },
-    { name: "Ice Lychee Tea", desc: "Teh dengan sirup leci manis dan menyegarkan.", price: 10000, gradient: "from-pink-300 to-rose-400", img: "img/minuman/lychetea.jpg" },
-    { name: "Ice Peach Tea", desc: "Teh dengan rasa buah persik yang manis segar.", price: 10000, gradient: "from-orange-300 to-amber-400", img: "img/minuman/peachtea.jpg" },
-    { name: "Teh Tarik", desc: "Teh susu khas Malaysia yang creamy.", price: 10000, temp: "Hot/Cold", gradient: "from-amber-400 to-orange-500", img: "img/minuman/tehtarik.jpg" },
-    { name: "Kopi Tubruk Susu", desc: "Kopi tubruk tradisional dengan tambahan susu hangat.", price: 10000, gradient: "from-amber-600 to-orange-700", img: "img/minuman/kopitubruksusu.jpg" },
-    { name: "Sprite", desc: "Minuman soda lemon-lime yang menyegarkan.", price: 10000, badge: "Soft Drink", gradient: "from-green-300 to-lime-400", img: "img/minuman/sprite.jpg" },
-    { name: "Coca Cola", desc: "Minuman soda cola klasik yang ikonik.", price: 10000, badge: "Soft Drink", gradient: "from-red-600 to-red-800", img: "img/minuman/cocacola.jpg" },
-    { name: "Green Tea", desc: "Teh hijau sehat dengan antioksidan tinggi.", price: 12000, badge: "Healthy", temp: "Hot/Cold", gradient: "from-green-400 to-emerald-600", img: "img/minuman/greentea.jpg" },
-    { name: "Milo", desc: "Minuman coklat malt energi yang creamy.", price: 13000, temp: "Hot/Cold", gradient: "from-green-600 to-green-800", img: "img/minuman/milo.jpg" },
-    { name: "Coklat", desc: "Minuman coklat manis dan creamy.", price: 13000, temp: "Hot/Cold", gradient: "from-orange-800 to-neutral-900", img: "img/minuman/escoklat.JPG" },
-    { name: "Kopi Susu", desc: "Kopi kuat dengan susu creamy yang seimbang.", price: 13000, badge: "Best Seller", gradient: "from-amber-600 to-orange-700", img: "img/minuman/eskopisusu.JPG" },
-    { name: "Kopi Susu Caramel", desc: "Kopi susu dingin dengan sirup caramel manis.", price: 13000, badge: "Popular", gradient: "from-amber-500 to-orange-600", img: "img/minuman/kopicamel.jpg" },
-    { name: "Kopi Gula Aren", desc: "Kopi susu dingin dengan gula aren asli yang legit.", price: 13000, badge: "Signature", gradient: "from-amber-700 to-orange-800", img: "img/minuman/kopiaren.jpg" },
-    { name: "Ice Soda Gembira", desc: "Soda berwarna-warni dengan susu dan sirup, penuh keceriaan.", price: 15000, badge: "Colorful", gradient: "from-pink-400 to-blue-400", img: "img/minuman/sodagembira.jpg" },
+    // Air & Susu
+    { name: "Air Mineral", price: 5000, group: "Air & Susu" },
+    { name: "Jeruk", price: 8000, temp: "Ice / Hot", group: "Air & Susu" },
+    { name: "Milo", price: 18000, temp: "Ice / Hot", group: "Air & Susu" },
+    // Soda
+    { name: "Coca Cola", price: 10000, group: "Soda" },
+    { name: "Ice Soda Gembira", price: 18000, temp: "Ice", group: "Soda" },
+    { name: "Lemon Soda", price: 18000, group: "Soda" },
+    { name: "Orange Soda", price: 18000, group: "Soda" },
+    { name: "Strawberry Soda", price: 18000, group: "Soda" },
+    // Teh
+    { name: "Teh", price: 5000, temp: "Ice / Hot", group: "Teh" },
+    { name: "Ice Ocha (Tawar)", price: 8000, temp: "Ice", group: "Teh" },
+    { name: "Ice Lychee Tea", price: 13000, temp: "Ice", group: "Teh" },
+    { name: "Ice Peach Tea", price: 13000, temp: "Ice", group: "Teh" },
+    { name: "Ice Lemon Tea", price: 13000, temp: "Ice", group: "Teh" },
+    { name: "Teh Tarik", price: 18000, temp: "Ice / Hot", group: "Teh" },
+    { name: "Thai Tea", price: 18000, temp: "Ice / Hot", group: "Teh" },
+    { name: "Green Tea", price: 18000, temp: "Ice / Hot", group: "Teh" },
+    // Kopi
+    { name: "Hot Kopi Tubruk / Tubruk Susu", price: 10000, temp: "Hot", group: "Kopi" },
+    { name: "Ice Americano", price: 13000, temp: "Ice", group: "Kopi" },
+    { name: "Ice Kopi Susu", price: 15000, temp: "Ice", group: "Kopi" },
+    { name: "Ice Kopi Susu Gula Aren", price: 18000, temp: "Ice", group: "Kopi" },
+    { name: "Ice Kopi Susu Caramel", price: 18000, temp: "Ice", group: "Kopi" },
+    { name: "Ice Kopi Susu Hazelnut", price: 18000, temp: "Ice", group: "Kopi" },
+    // Coklat
+    { name: "Coklat", price: 15000, temp: "Ice / Hot", group: "Coklat" },
+    { name: "Ice Dark Chocolate", price: 15000, temp: "Ice", group: "Coklat" },
+    { name: "Ice Choco Midnight", price: 18000, temp: "Ice", group: "Coklat" },
+    { name: "Ice Choco Banana", price: 18000, temp: "Ice", group: "Coklat" },
+    { name: "Ice Choco Hazelnut", price: 18000, temp: "Ice", group: "Coklat" },
   ];
 
   const snackMenu: MenuItem[] = [
-    { name: "Donat Kentang", desc: "Donat lembut berbahan dasar kentang dengan taburan gula halus.", price: 3000, badge: "Best Seller", gradient: "from-yellow-400 to-amber-500" },
-    { name: "Cireng", desc: "Aci digoreng khas Sunda yang kenyal di luar dan lembut di dalam.", price: 12000, gradient: "from-yellow-400 to-amber-500" },
-    { name: "Siomay Ayam", desc: "Siomay ayam lembut dengan saus kacang spesial dan jeruk nipis.", price: 13000, gradient: "from-yellow-400 to-amber-500" },
-    { name: "Kentang Goreng", desc: "Kentang goreng renyah dengan pilihan saus sambal atau mayo.", price: 13000, badge: "Popular", gradient: "from-yellow-400 to-amber-500" },
-    { name: "Bakso Goreng", desc: "Bakso sapi goreng crispy dengan saus sambal khas.", price: 13000, gradient: "from-yellow-400 to-amber-500" },
-    { name: "Chicken Nuggets", desc: "Nugget ayam lembut dengan tepung crispy.", price: 15000, badge: "Kids Favorite", gradient: "from-orange-400 to-red-400" },
-    { name: "Tahu Cabe Garam", desc: "Tahu goreng garing dengan taburan cabe garam yang pedas gurih.", price: 15000, badge: "Spicy", gradient: "from-orange-400 to-red-400" },
-    { name: "Spicy Wings", desc: "Sayap ayam goreng dengan bumbu pedas yang menggigit.", price: 16000, badge: "Spicy", gradient: "from-orange-400 to-red-400" },
-    { name: "BBQ Wings", desc: "Sayap ayam dengan saus BBQ manis dan smokey.", price: 16000, gradient: "from-orange-400 to-red-400" },
-    { name: "Cheese Wings", desc: "Sayap ayam crispy dengan taburan keju parut melimpah.", price: 16000, badge: "Cheesy", gradient: "from-orange-400 to-red-400" },
-    { name: "Mix Platter", desc: "Kombinasi nugget, wings, dan kentang goreng untuk berbagi.", price: 25000, badge: "Sharing", gradient: "from-orange-400 to-red-400" },
+    { name: "Ice Cream", desc: "Pilihan rasa: Vanilla / Coklat / Stroberi.", price: 5000 },
+    { name: "Donat Kentang", price: 5000 },
+    { name: "Donat Buy 3", desc: "Gratis 1 Ice Cream.", price: 18000, badge: "Promo" },
+    { name: "Cireng (isi 6)", price: 15000 },
+    { name: "Siomay Ayam (isi 7)", desc: "Pilihan penyajian: Goreng / Kukus.", price: 15000 },
+    { name: "Kentang", price: 15000 },
+    { name: "Baso Goreng (isi 7)", price: 15000 },
+    { name: "Naget Ayam (isi 6)", price: 15000 },
+    { name: "Rolade Ayam (isi 6)", price: 15000 },
+    { name: "Tahu Cabe Garam", price: 15000 },
+    { name: "Kulit Krispi", price: 15000 },
+    { name: "Mini Pao (isi 6)", price: 15000 },
+    { name: "Dimsum (isi 3)", price: 15000 },
+    { name: "Mix Platter", desc: "French fries, sausage, nugget, dan meatball.", price: 30000 },
+    { name: "Chicken Platter", desc: "Pilihan rasa: Blackpepper, Spicy, dan Cheese.", price: 35000 },
   ];
 
-  const iceCreamMenu: MenuItem[] = [
-    { name: "Ice Cream Vanilla", desc: "Es krim vanilla lembut dengan rasa manis klasik.", price: 5000, badge: "Classic", gradient: "from-yellow-100 to-amber-200", img: "img/icecream/vanilla.jpg" },
-    { name: "Ice Cream Coklat", desc: "Es krim coklat creamy dengan rasa coklat yang kaya.", price: 5000, badge: "Popular", gradient: "from-amber-600 to-orange-800", img: "img/icecream/coklat.jpg" },
-    { name: "Ice Cream Strawberry", desc: "Es krim strawberry segar dengan rasa buah yang manis.", price: 5000, badge: "Fruity", gradient: "from-pink-300 to-rose-400", img: "img/icecream/strawberry.jpg" },
-  ];
+  const menuMap: Record<Tab, MenuItem[]> = {
+    food: foodMenu,
+    drink: drinkMenu,
+    snack: snackMenu,
+  };
 
-  const currentMenu =
-    activeTab === "food" ? foodMenu
-      : activeTab === "drink" ? drinkMenu
-        : activeTab === "snack" ? snackMenu
-          : iceCreamMenu;
+  const currentMenu = menuMap[activeTab];
+  const activeTabMeta = TABS.find((t) => t.id === activeTab) ?? TABS[0];
 
-  const currentIcon = TABS.find(t => t.id === activeTab)?.Icon ?? Utensils;
+  const drinkGroups = ["Air & Susu", "Soda", "Teh", "Kopi", "Coklat"];
 
   return (
     <section
@@ -127,129 +266,219 @@ export const Menu = () => {
 
         {/* ── Header ── */}
         <div
-          ref={header.ref}
-          className={`mb-14 md:mb-16 transition-all duration-700 ${header.inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
+          ref={headerRef}
+          className={`mb-12 md:mb-14 flex flex-col md:flex-row md:items-end justify-between gap-6 transition-all duration-700 ${
+            headerInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
+          }`}
         >
-          <div className="inline-flex items-center gap-2.5 mb-5">
-            <div className="w-8 h-px bg-orange-500" />
-            <span className="text-[11px] font-medium tracking-[0.18em] uppercase text-stone-400">
-              Menu Special Kami
-            </span>
+          <div>
+            <div className="inline-flex items-center gap-2.5 mb-5">
+              <div className="w-8 h-px bg-orange-500" />
+              <span className="text-[11px] font-medium tracking-[0.18em] uppercase text-stone-400">
+                Menu Special Kami
+              </span>
+            </div>
+            <h2 className="font-serif font-black text-stone-900 leading-none tracking-tight text-4xl md:text-5xl lg:text-6xl mb-4">
+              Jelajahi <em className="not-italic text-orange-500">Kelezatan</em>
+            </h2>
+            <p className="text-stone-500 font-light text-base max-w-md leading-relaxed">
+              Nikmati pilihan menu terbaik kami dengan cita rasa istimewa yang dibuat sepenuh hati.
+            </p>
           </div>
-          <h2 className="font-serif font-black text-stone-900 leading-none tracking-tight text-4xl md:text-5xl lg:text-6xl mb-4">
-            Jelajahi <em className="not-italic text-orange-500">Kelezatan</em>
-          </h2>
-          <p className="text-stone-500 font-light text-base max-w-md leading-relaxed">
-            Nikmati pilihan menu terbaik kami dengan cita rasa istimewa yang dibuat sepenuh hati.
-          </p>
+
+          <div className="hidden md:flex items-center gap-3 text-xs text-stone-400 tracking-wider uppercase pb-1">
+            <span>{currentMenu.length} Pilihan</span>
+            <span className="w-1 h-1 rounded-full bg-stone-300" />
+            <span>Harga dalam IDR</span>
+          </div>
         </div>
 
         {/* ── Tabs ── */}
         <div
-          ref={tabs.ref}
-          className={`mb-10 md:mb-12 transition-all duration-700 delay-100 ${tabs.inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
+          ref={tabsRef}
+          className={`mb-8 md:mb-10 transition-all duration-700 delay-100 ${
+            tabsInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"
+          }`}
         >
           {/* Desktop: horizontal rule tabs */}
           <div className="hidden sm:flex border-b border-stone-200 gap-0">
-            {TABS.map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                onClick={() => setActiveTab(id)}
-                className={`flex items-center gap-2 px-6 py-3.5 text-sm font-medium tracking-wide border-b-2 transition-all duration-200 -mb-px ${activeTab === id
-                    ? "border-orange-500 text-orange-600"
-                    : "border-transparent text-stone-400 hover:text-stone-700"
+            {TABS.map(({ id, label, Icon }) => {
+              const isActive = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => setActiveTab(id)}
+                  className={`flex items-center gap-2 px-6 py-3.5 text-sm font-medium tracking-wide border-b-2 transition-all duration-200 -mb-px ${
+                    isActive
+                      ? "border-orange-500 text-orange-600"
+                      : "border-transparent text-stone-400 hover:text-stone-700"
                   }`}
-              >
-                <Icon size={15} />
-                {label}
-              </button>
-            ))}
+                >
+                  <Icon size={15} />
+                  <span>{label}</span>
+                  <span
+                    className={`ml-1 text-[11px] tabular-nums ${
+                      isActive ? "text-orange-500/80" : "text-stone-300"
+                    }`}
+                  >
+                    {menuMap[id].length}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Mobile: pill row */}
           <div className="flex sm:hidden gap-2 overflow-x-auto pb-1 no-scrollbar">
-            {TABS.map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                onClick={() => setActiveTab(id)}
-                className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-2 text-xs font-medium border transition-all duration-200 ${activeTab === id
-                    ? "bg-orange-600 border-orange-600 text-white"
-                    : "bg-white border-stone-200 text-stone-500"
+            {TABS.map(({ id, label, Icon }) => {
+              const isActive = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => setActiveTab(id)}
+                  className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-2 text-xs font-medium border transition-all duration-200 ${
+                    isActive
+                      ? "bg-orange-600 border-orange-600 text-white"
+                      : "bg-white border-stone-200 text-stone-500"
                   }`}
-              >
-                <Icon size={13} />
-                {label}
-              </button>
-            ))}
+                >
+                  <Icon size={13} />
+                  <span>{label}</span>
+                  <span className={`text-[10px] tabular-nums ${isActive ? "text-white/80" : "text-stone-400"}`}>
+                    ({menuMap[id].length})
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* ── Grid ── */}
-        <div
-          ref={grid.ref}
-          className="grid grid-cols-2 md:grid-cols-3 gap-px bg-stone-200 border border-stone-200"
-        >
-          {currentMenu.map((item, i) => (
-            <div
-              key={`${activeTab}-${i}`}
-              className={`group bg-[#FDFAF7] flex flex-col transition-all duration-500 ${grid.inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"
-                }`}
-              style={{ transitionDelay: grid.inView ? `${Math.min(i * 40, 400)}ms` : "0ms" }}
-            >
-              {/* Image / Fallback */}
-              <div className="aspect-[4/3] relative overflow-hidden bg-stone-100">
-                {item.img ? (
-                  <img
-                    src={item.img}
-                    alt={item.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                ) : (
-                  <div className={`w-full h-full bg-gradient-to-br ${item.gradient} flex items-center justify-center`}>
-                    {React.createElement(currentIcon, { size: 40, className: "text-white/30" })}
+        {/* ── Typographic Menu Ledger (Photo-Free) ── */}
+        <div ref={gridRef} className="border border-stone-200 bg-white/60">
+          {/* Category sub-bar */}
+          <div className="flex items-center justify-between px-5 md:px-7 py-3.5 border-b border-stone-200 bg-stone-50/70">
+            <div className="flex items-center gap-2 text-stone-700">
+              {React.createElement(activeTabMeta.Icon, { size: 15, className: "text-orange-500" })}
+              <span className="text-xs font-semibold tracking-[0.14em] uppercase">
+                {activeTabMeta.label}
+              </span>
+            </div>
+            <span className="text-[11px] text-stone-400 tracking-wider uppercase">
+              {currentMenu.length} Menu Tersedia
+            </span>
+          </div>
+
+          {/* Menu Content */}
+          {activeTab === "drink" ? (
+            <div>
+              {drinkGroups.map((groupName, groupIdx) => {
+                const groupItems = drinkMenu.filter((d) => d.group === groupName);
+                const startIndex = drinkMenu.findIndex((d) => d.group === groupName);
+
+                return (
+                  <div key={groupName} className={groupIdx > 0 ? "border-t border-stone-200" : ""}>
+                    <div className="flex items-center justify-between px-5 md:px-7 py-2.5 bg-stone-100/70 border-b border-stone-200">
+                      <span className="text-[11px] font-semibold tracking-[0.16em] uppercase text-stone-600">
+                        {groupName}
+                      </span>
+                      <span className="text-[10px] text-stone-400 tabular-nums">
+                        {groupItems.length} item
+                      </span>
+                    </div>
+                    <MenuLedgerGrid
+                      items={groupItems}
+                      tabKey={`drink-${groupName}`}
+                      inView={gridInView}
+                      startIndex={startIndex}
+                    />
                   </div>
-                )}
+                );
+              })}
+            </div>
+          ) : (
+            <MenuLedgerGrid
+              items={currentMenu}
+              tabKey={activeTab}
+              inView={gridInView}
+            />
+          )}
+        </div>
 
-                {/* Overlay gradient on real images */}
-                {item.img && (
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-                )}
+        {/* ── Add-ons & Mie (Food Tab) ── */}
+        {activeTab === "food" && (
+          <div className="mt-6 border border-stone-200 bg-[#FDFAF7]">
+            <div className="flex items-center justify-between px-5 md:px-7 py-3.5 border-b border-stone-200 bg-stone-50/70">
+              <div className="flex items-center gap-2 text-stone-700">
+                <Plus size={15} className="text-orange-500" />
+                <span className="text-xs font-semibold tracking-[0.14em] uppercase">
+                  Add-ons &amp; Mie
+                </span>
+              </div>
+              <span className="text-[11px] text-stone-400 tracking-wider uppercase">
+                Tambahan Menu
+              </span>
+            </div>
 
-                {/* Badge */}
-                {item.badge && (
-                  <span className="absolute top-3 right-3 z-10 px-2 py-0.5 bg-orange-600 text-white text-[10px] font-medium tracking-wide">
-                    {item.badge}
+            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-stone-200">
+              {/* Tanpa Nasi */}
+              <div className="px-5 py-5 md:px-7">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h4 className="font-serif font-bold text-stone-900 text-base">
+                    Semua Menu Tanpa Nasi
+                  </h4>
+                  <span className="font-serif font-bold text-orange-600 text-base tabular-nums whitespace-nowrap">
+                    +Rp 5.000
                   </span>
-                )}
-
-                {/* Temp */}
-                {item.temp && (
-                  <span className="absolute top-3 left-3 z-10 px-2 py-0.5 bg-white/90 text-stone-700 text-[10px] font-medium tracking-wide">
-                    {item.temp}
-                  </span>
-                )}
+                </div>
+                <p className="text-stone-500 text-xs mt-1.5">
+                  Porsi ayam lebih banyak.
+                </p>
               </div>
 
-              {/* Info */}
-              <div className="flex flex-col flex-1 p-4 md:p-5">
-                <h3 className="font-medium text-stone-900 text-sm md:text-base leading-snug mb-1.5 group-hover:text-orange-600 transition-colors duration-200 line-clamp-2">
-                  {item.name}
-                </h3>
-                <p className="text-stone-400 text-xs leading-relaxed line-clamp-2 mb-4 flex-1">
-                  {item.desc}
-                </p>
-                <div className="flex items-center justify-between mt-auto pt-3 border-t border-stone-100">
-                  <span className="font-serif font-bold text-stone-900 text-base md:text-lg">
-                    Rp {item.price.toLocaleString("id-ID")}
+              {/* Mie */}
+              <div className="px-5 py-5 md:px-7 space-y-2.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h4 className="font-serif font-bold text-stone-900 text-base">
+                    Mie Goreng
+                  </h4>
+                  <span className="font-serif font-bold text-stone-900 text-base tabular-nums whitespace-nowrap">
+                    Rp 8.000
                   </span>
-                  <span className="text-[10px] tracking-widest uppercase text-stone-300 font-normal">
-                    /porsi
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <h4 className="font-serif font-bold text-stone-900 text-base">
+                    Mie Kuah
+                  </h4>
+                  <span className="font-serif font-bold text-stone-900 text-base tabular-nums whitespace-nowrap">
+                    Rp 8.000
                   </span>
                 </div>
               </div>
+
+              {/* Topping */}
+              <div className="px-5 py-5 md:px-7">
+                <div className="flex items-baseline justify-between gap-3 mb-2">
+                  <h4 className="font-serif font-bold text-stone-900 text-base">
+                    Topping
+                  </h4>
+                  <span className="font-serif font-bold text-stone-900 text-sm tabular-nums whitespace-nowrap">
+                    All Rp 5.000
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {["Telur", "Sambal", "Sosis", "Baso"].map((topping) => (
+                    <span
+                      key={topping}
+                      className="px-2.5 py-0.5 bg-stone-100 border border-stone-200 text-stone-700 text-xs"
+                    >
+                      {topping}
+                    </span>
+                  ))}
+                </div>
+              </div>
             </div>
-          ))}
-        </div>
+          </div>
+        )}
 
       </div>
 
